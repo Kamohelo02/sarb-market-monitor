@@ -1,0 +1,12 @@
+services:
+  monitor:
+    build: .
+    image: sarb-market-monitor:local
+    # Secrets are injected at runtime from your local .env; they are never baked into the image.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      BRONZE_PATH: /app/data/bronze
+    volumes:
+      - ./data:/app/data

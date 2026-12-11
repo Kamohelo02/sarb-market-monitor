@@ -1,0 +1,77 @@
+"""Delivering alerts and remembering which ones were already sent."""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Protocol
+
+import requests
+
+from sarb_market_monitor.monitor.models import Alert
+
+logger = logging.getLogger(__name__)
+
+_ICON = {"info": "i", "warning": "!", "critical": "!!"}
+
+
+def format_alert(alert: Alert) -> str:
+    prev = f" (prev {alert.previous:g})" if alert.previous is not None else ""
+    return (
+        f"[{_ICON.get(alert.severity, '?')} {alert.severity.upper()}] "
+        f"{alert.group}: {alert.indicator} = {alert.value:g}{prev} on {alert.obs_date} - "
+        f"{alert.detail}"
+    )
+
+
+class Notifier(Protocol):
+    def send(self, alert: Alert) -> None: ...
+
+
+class ConsoleNotifier:
+    def send(self, alert: Alert) -> None:
+        print(format_alert(alert))
+
+
+class WebhookNotifier:
+    """POSTs a JSON message to a chat webhook (Slack uses 'text', Discord uses 'content')."""
+
+    def __init__(
+        self,
+        url: str,
+        payload_key: str = "text",
+        session: requests.Session | None = None,
+        timeout: int = 15,
+    ) -> None:
+        self._url = url  # never log this value: it is a secret
+        self._key = payload_key
+        self._session = session or requests.Session()
+        self._timeout = timeout
+
+    def send(self, alert: Alert) -> None:
+        response = self._session.post(
+            self._url, json={self._key: format_alert(alert)}, timeout=self._timeout
+        )
+        response.raise_for_status()
+        logger.info("Alert delivered: %s", alert.dedupe_key)
+
+
+class FileAlertStore:
+    """Append-only JSONL log of alerts already sent. Swap for a Delta table in Fabric."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+
+    def seen_keys(self) -> set[str]:
+        if not self.path.exists():
+            return set()
+        with self.path.open(encoding="utf-8") as fh:
+            return {json.loads(line)["dedupe_key"] for line in fh if line.strip()}
+
+    def add(self, alerts: Iterable[Alert]) -> None:
+        with self.path.open("a", encoding="utf-8") as fh:
+            for alert in alerts:
+                fh.write(json.dumps(alert.to_dict()) + "\n")

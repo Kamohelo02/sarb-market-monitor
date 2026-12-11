@@ -1,0 +1,13 @@
+{
+  "_comment": "Fill timeseries_code from the SARB payloads (see scripts/explore_sarb.py). Items with null codes are skipped.",
+  "indicators": [
+    {"name": "USD/ZAR", "group": "currency", "timeseries_code": null,
+     "rules": {"pct_change": 1.5, "zscore": {"window": 30, "z": 3.0}, "range_break": {"window": 30}}},
+    {"name": "EUR/ZAR", "group": "currency", "timeseries_code": null,
+     "rules": {"pct_change": 1.5, "zscore": {"window": 30, "z": 3.0}}},
+    {"name": "Gold (USD)", "group": "mineral", "timeseries_code": null,
+     "rules": {"pct_change": 2.0, "zscore": {"window": 30, "z": 3.0}, "range_break": {"window": 30}}},
+    {"name": "Platinum (USD)", "group": "mineral", "timeseries_code": null,
+     "rules": {"pct_change": 2.5, "zscore": {"window": 30, "z": 3.0}}}
+  ]
+}
