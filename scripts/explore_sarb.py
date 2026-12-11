@@ -22,7 +22,7 @@ from pathlib import Path
 import requests
 
 BASE = "https://custom.resbank.co.za/SarbWebApi"
-OUT = Path("bronze/sarb")
+OUT = Path("data/bronze/sarb")
 OUT.mkdir(parents=True, exist_ok=True)
 
 ENDPOINTS = {
