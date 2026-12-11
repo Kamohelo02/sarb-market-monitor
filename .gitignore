@@ -2,7 +2,7 @@
 .env
 *.pem
 *.key
-secrets.*
+/secrets.*
 
 # Data - raw data stays out of git
 data/*
