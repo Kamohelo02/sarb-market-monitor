@@ -27,6 +27,8 @@ so range_break is treated as an info-level signal and not delivered as a notific
 ## Limitations
 - About four months of history is a single market regime. These thresholds are a calibrated
   starting point, not final values.
-- The backtest's rate divides by all observations, which understates rules with a warm-up
-  (zscore, range_break). Counting only evaluable days is a planned fix.
+- The backtest rate divides by evaluable observations, meaning those after a rule's
+  warm-up (31 for zscore, 30 for range_break). Early versions divided by all
+  observations, which understated those rules. The tables above were produced before
+  this fix; the pct_change figures change by less than 0.2 percentage points.
 - Results are not trading advice.
