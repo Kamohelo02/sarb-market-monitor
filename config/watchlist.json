@@ -1,16 +1,16 @@
 {
-  "_comment": "Codes verified against the live SARB API on 2026-12-11.",
+  "_comment": "Codes verified against the live SARB API on 2026-12-11. Thresholds tuned by backtest on 2026-12-13 (see docs/threshold-tuning.md).",
   "indicators": [
     {"name": "USD/ZAR", "group": "currency", "timeseries_code": "EXCX135D",
      "rules": {"pct_change": 1.5, "zscore": {"window": 30, "z": 3.0}, "range_break": {"window": 30}}},
     {"name": "EUR/ZAR", "group": "currency", "timeseries_code": "EXCZ002D",
-     "rules": {"pct_change": 1.5, "zscore": {"window": 30, "z": 3.0}}},
+     "rules": {"pct_change": 1.0, "zscore": {"window": 30, "z": 3.0}}},
     {"name": "GBP/ZAR", "group": "currency", "timeseries_code": "EXCZ001D",
-     "rules": {"pct_change": 1.5, "zscore": {"window": 30, "z": 3.0}}},
+     "rules": {"pct_change": 1.0, "zscore": {"window": 30, "z": 3.0}}},
     {"name": "Rand effective rate", "group": "currency", "timeseries_code": "EER5504A",
      "rules": {"pct_change": 1.0, "zscore": {"window": 30, "z": 3.0}}},
     {"name": "Gold (USD)", "group": "mineral", "timeseries_code": "GDPL201D",
-     "rules": {"pct_change": 2.0, "zscore": {"window": 30, "z": 3.0}, "range_break": {"window": 30}}},
+     "rules": {"pct_change": 3.0, "zscore": {"window": 30, "z": 3.0}, "range_break": {"window": 30}}},
     {"name": "Gold (ZAR)", "group": "mineral", "timeseries_code": "GDPL203D",
      "rules": {"pct_change": 2.5, "zscore": {"window": 30, "z": 3.0}}}
   ]
