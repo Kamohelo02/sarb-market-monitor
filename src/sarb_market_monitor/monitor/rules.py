@@ -14,6 +14,11 @@ from sarb_market_monitor.monitor.models import Alert, Observation
 class Rule(Protocol):
     name: str
 
+    @property
+    def min_history(self) -> int:
+        """How many earlier observations the rule needs before it can fire."""
+        ...
+
     def check(self, history: Sequence[Observation], current: Observation) -> Alert | None: ...
 
 
@@ -37,6 +42,10 @@ class PctChangeRule:
     threshold_pct: float
     group: str = "market"
     name: str = "pct_change"
+
+    @property
+    def min_history(self) -> int:
+        return 1
 
     def check(self, history: Sequence[Observation], current: Observation) -> Alert | None:
         if not history or history[-1].value == 0:
@@ -64,6 +73,10 @@ class ZScoreRule:
     z_threshold: float = 3.0
     group: str = "market"
     name: str = "zscore"
+
+    @property
+    def min_history(self) -> int:
+        return self.window + 1
 
     def check(self, history: Sequence[Observation], current: Observation) -> Alert | None:
         recent = list(history[-(self.window + 1) :])
@@ -99,6 +112,10 @@ class RangeBreakRule:
     window: int = 30
     group: str = "market"
     name: str = "range_break"
+
+    @property
+    def min_history(self) -> int:
+        return self.window
 
     def check(self, history: Sequence[Observation], current: Observation) -> Alert | None:
         prior = [o.value for o in history[-self.window :]]
