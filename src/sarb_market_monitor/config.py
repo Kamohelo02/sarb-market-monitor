@@ -17,6 +17,8 @@ class Settings:
     http_timeout_seconds: int
     bronze_path: Path
     key_vault_url: str | None
+    store_path: Path = Path("data/silver/observations.db")
+    watchlist_path: Path = Path("config/watchlist.json")
 
 
 def load_settings(env_file: str | None = None) -> Settings:
@@ -34,4 +36,6 @@ def load_settings(env_file: str | None = None) -> Settings:
         http_timeout_seconds=int(os.getenv("HTTP_TIMEOUT_SECONDS", "60")),
         bronze_path=Path(os.getenv("BRONZE_PATH", "data/bronze")),
         key_vault_url=os.getenv("KEY_VAULT_URL") or None,
+        store_path=Path(os.getenv("STORE_PATH", "data/silver/observations.db")),
+        watchlist_path=Path(os.getenv("WATCHLIST_PATH", "config/watchlist.json")),
     )
