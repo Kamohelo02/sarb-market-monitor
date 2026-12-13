@@ -60,3 +60,21 @@ def test_run_sync_returns_one_when_an_indicator_fails(tmp_path):
 def test_a_command_is_required():
     with pytest.raises(SystemExit):
         main([])
+
+
+def test_backtest_prints_a_table_from_the_store(tmp_path, capsys):
+    from datetime import timedelta
+
+    from sarb_market_monitor.cli import run_backtest
+    from sarb_market_monitor.monitor.models import Observation
+
+    settings = make_settings(tmp_path)
+    start = date(2026, 1, 1)
+    values = [100.0] * 19 + [105.0]
+    with SqliteObservationStore(settings.store_path) as store:
+        store.upsert(
+            [Observation("USD/ZAR", start + timedelta(days=i), v) for i, v in enumerate(values)]
+        )
+    assert run_backtest(settings) == 0
+    output = capsys.readouterr().out
+    assert "USD/ZAR" in output and "pct_change" in output
