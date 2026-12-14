@@ -63,8 +63,16 @@ class WebhookNotifier:
     def send_text(self, text: str) -> None:
         """Post text as one or more messages, each short enough for the chat service."""
         for chunk in split_message(text):
-            response = self._session.post(self._url, json={self._key: chunk}, timeout=self._timeout)
-            response.raise_for_status()
+            try:
+                response = self._session.post(
+                    self._url, json={self._key: chunk}, timeout=self._timeout
+                )
+                response.raise_for_status()
+            except requests.RequestException as exc:
+                # The library's own message contains the full URL, which is a secret.
+                status = getattr(exc.response, "status_code", None)
+                reason = f"HTTP {status}" if status else "network error"
+                raise RuntimeError(f"webhook delivery failed ({reason})") from None
 
 
 class AlertStore(Protocol):

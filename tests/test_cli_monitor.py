@@ -2,7 +2,7 @@ import json
 from datetime import date
 from unittest.mock import MagicMock
 
-from sarb_market_monitor.cli import run_monitor
+from sarb_market_monitor.cli import run_monitor, run_test_webhook
 from sarb_market_monitor.config import Settings
 from sarb_market_monitor.monitor.models import Observation
 from sarb_market_monitor.storage.observation_store import SqliteObservationStore
@@ -88,3 +88,20 @@ def test_dry_run_digest_prints_the_grouped_message(tmp_path, capsys):
     settings = make_settings(tmp_path)
     assert run_monitor(settings, today=TODAY, dry_run=True, digest=True) == 0
     assert "SARB market monitor:" in capsys.readouterr().out
+
+
+def test_test_webhook_sends_one_message(tmp_path):
+    notifier = MagicMock()
+    assert run_test_webhook(make_settings(tmp_path), notifier) == 0
+    notifier.send_text.assert_called_once()
+
+
+def test_test_webhook_without_a_secret_returns_two(tmp_path, monkeypatch):
+    monkeypatch.delenv("ALERT_WEBHOOK_URL", raising=False)
+    assert run_test_webhook(make_settings(tmp_path)) == 2
+
+
+def test_test_webhook_failure_returns_one(tmp_path):
+    notifier = MagicMock()
+    notifier.send_text.side_effect = RuntimeError("webhook delivery failed (HTTP 403)")
+    assert run_test_webhook(make_settings(tmp_path), notifier) == 1
