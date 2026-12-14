@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping, Sequence
+from datetime import date
 
 from sarb_market_monitor.monitor.alerting import FileAlertStore, Notifier
-from sarb_market_monitor.monitor.models import Alert, Observation
+from sarb_market_monitor.monitor.models import SEVERITY_RANK, Alert, Observation
 from sarb_market_monitor.monitor.rules import evaluate
 from sarb_market_monitor.monitor.watchlist import WatchItem
 
@@ -18,19 +19,36 @@ def run_monitor(
     series_by_indicator: Mapping[str, Sequence[Observation]],
     store: FileAlertStore,
     notifier: Notifier,
+    *,
+    since: date | None = None,
+    min_severity: str = "warning",
 ) -> list[Alert]:
-    """Return the NEW alerts raised (and delivered) on this run."""
+    """Return the NEW alerts raised (and delivered) on this run.
+
+    since         only consider observations dated after this day, so a first run does not
+                  replay months of history as notifications.
+    min_severity  alerts below this level (info < warning < critical) are not delivered.
+    """
+    if min_severity not in SEVERITY_RANK:
+        raise ValueError(f"min_severity must be one of {sorted(SEVERITY_RANK)}")
+    threshold = SEVERITY_RANK[min_severity]
+
     already_sent = store.seen_keys()
     new_alerts: list[Alert] = []
+    below_threshold = 0
     for item in watchlist:
         series = series_by_indicator.get(item.name)
         if not series:
             logger.warning("No observations for %s; skipping", item.name)
             continue
-        for alert in evaluate(series, item.rules):
-            if alert.dedupe_key not in already_sent:
+        for alert in evaluate(series, item.rules, since=since):
+            if SEVERITY_RANK[alert.severity] < threshold:
+                below_threshold += 1
+            elif alert.dedupe_key not in already_sent:
                 new_alerts.append(alert)
                 already_sent.add(alert.dedupe_key)
+    if below_threshold:
+        logger.info("%d alert(s) below '%s' were not delivered", below_threshold, min_severity)
 
     delivered: list[Alert] = []
     for alert in new_alerts:

@@ -2,10 +2,12 @@ import json
 from datetime import date, timedelta
 from unittest.mock import MagicMock
 
+import pytest
+
 from sarb_market_monitor.monitor.alerting import FileAlertStore, WebhookNotifier, format_alert
 from sarb_market_monitor.monitor.job import run_monitor
 from sarb_market_monitor.monitor.models import Observation
-from sarb_market_monitor.monitor.rules import PctChangeRule
+from sarb_market_monitor.monitor.rules import PctChangeRule, RangeBreakRule
 from sarb_market_monitor.monitor.watchlist import WatchItem, load_watchlist
 
 
@@ -80,3 +82,42 @@ def test_load_watchlist(tmp_path):
     )
     items = load_watchlist(path)
     assert items[0].group == "currency" and len(items[0].rules) == 3
+
+
+def _series(values, name="Gold (USD)"):
+    start = date(2026, 1, 1)
+    return [Observation(name, start + timedelta(days=i), v) for i, v in enumerate(values)]
+
+
+def _range_item():
+    return WatchItem("Gold (USD)", "mineral", "X", (RangeBreakRule(window=3, group="mineral"),))
+
+
+def test_info_alerts_are_not_delivered_by_default(tmp_path):
+    series = {"Gold (USD)": _series([100, 100, 100, 100, 101])}
+    notifier = Recorder()
+    store = FileAlertStore(tmp_path / "alerts.jsonl")
+    assert run_monitor([_range_item()], series, store, notifier) == []
+    assert notifier.sent == []
+
+
+def test_min_severity_info_delivers_everything(tmp_path):
+    series = {"Gold (USD)": _series([100, 100, 100, 100, 101])}
+    store = FileAlertStore(tmp_path / "alerts.jsonl")
+    delivered = run_monitor([_range_item()], series, store, Recorder(), min_severity="info")
+    assert len(delivered) == 1 and delivered[0].severity == "info"
+
+
+def test_since_ignores_older_alerts(tmp_path):
+    item = WatchItem("Gold (USD)", "mineral", "X", (PctChangeRule(2.0, "mineral"),))
+    series = {"Gold (USD)": _series([100, 110, 110, 121])}
+    store = FileAlertStore(tmp_path / "alerts.jsonl")
+    delivered = run_monitor([item], series, store, Recorder(), since=date(2026, 1, 3))
+    assert [a.obs_date for a in delivered] == [date(2026, 1, 4)]
+
+
+def test_unknown_severity_is_rejected(tmp_path):
+    items, series = _data()
+    store = FileAlertStore(tmp_path / "alerts.jsonl")
+    with pytest.raises(ValueError):
+        run_monitor(items, series, store, Recorder(), min_severity="loud")
