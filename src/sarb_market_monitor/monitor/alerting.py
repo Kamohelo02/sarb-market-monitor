@@ -10,6 +10,7 @@ from typing import Protocol
 
 import requests
 
+from sarb_market_monitor.monitor.digest import split_message
 from sarb_market_monitor.monitor.models import Alert
 
 logger = logging.getLogger(__name__)
@@ -29,10 +30,15 @@ def format_alert(alert: Alert) -> str:
 class Notifier(Protocol):
     def send(self, alert: Alert) -> None: ...
 
+    def send_text(self, text: str) -> None: ...
+
 
 class ConsoleNotifier:
     def send(self, alert: Alert) -> None:
         print(format_alert(alert))
+
+    def send_text(self, text: str) -> None:
+        print(text)
 
 
 class WebhookNotifier:
@@ -51,11 +57,14 @@ class WebhookNotifier:
         self._timeout = timeout
 
     def send(self, alert: Alert) -> None:
-        response = self._session.post(
-            self._url, json={self._key: format_alert(alert)}, timeout=self._timeout
-        )
-        response.raise_for_status()
+        self.send_text(format_alert(alert))
         logger.info("Alert delivered: %s", alert.dedupe_key)
+
+    def send_text(self, text: str) -> None:
+        """Post text as one or more messages, each short enough for the chat service."""
+        for chunk in split_message(text):
+            response = self._session.post(self._url, json={self._key: chunk}, timeout=self._timeout)
+            response.raise_for_status()
 
 
 class AlertStore(Protocol):

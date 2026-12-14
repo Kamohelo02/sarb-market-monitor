@@ -63,6 +63,7 @@ def run_monitor(
     today: date | None = None,
     days: int = 3,
     dry_run: bool = False,
+    digest: bool = False,
 ) -> int:
     """Evaluate the alert rules on stored data and deliver new warning/critical alerts."""
     watchlist = load_watchlist(settings.watchlist_path)
@@ -86,13 +87,18 @@ def run_monitor(
             notifier = WebhookNotifier(url, payload_key=os.getenv("ALERT_PAYLOAD_KEY", "text"))
 
     delivered = deliver_alerts(
-        watchlist, series, alert_store, notifier, since=today - timedelta(days=days)
+        watchlist,
+        series,
+        alert_store,
+        notifier,
+        since=today - timedelta(days=days),
+        digest=digest,
     )
     logger.info("%d alert(s) %s", len(delivered), "printed (dry run)" if dry_run else "delivered")
     return 0
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sarb-monitor")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("sync", help="Fetch new SARB observations into the local store")
@@ -102,8 +108,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     monitor.add_argument(
         "--dry-run", action="store_true", help="Print alerts instead of sending; records nothing"
     )
-    args = parser.parse_args(argv)
+    monitor.add_argument(
+        "--per-alert", action="store_true", help="Send one message per alert, not one digest"
+    )
+    return parser
 
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     settings = load_settings()
     configure_logging(settings.log_level)
     if args.command == "sync":
@@ -111,5 +123,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "backtest":
         return run_backtest(settings)
     if args.command == "monitor":
-        return run_monitor(settings, days=args.days, dry_run=args.dry_run)
+        return run_monitor(
+            settings, days=args.days, dry_run=args.dry_run, digest=not args.per_alert
+        )
     return 2  # pragma: no cover - argparse already rejects unknown commands

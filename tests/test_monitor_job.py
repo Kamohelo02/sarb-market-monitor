@@ -121,3 +121,40 @@ def test_unknown_severity_is_rejected(tmp_path):
     store = FileAlertStore(tmp_path / "alerts.jsonl")
     with pytest.raises(ValueError):
         run_monitor(items, series, store, Recorder(), min_severity="loud")
+
+
+class TextRecorder:
+    def __init__(self, fail=False):
+        self.texts, self.fail = [], fail
+
+    def send_text(self, text):
+        if self.fail:
+            raise RuntimeError("down")
+        self.texts.append(text)
+
+
+def _two_gold_items():
+    items = [
+        WatchItem(name, "mineral", "X", (PctChangeRule(2.0, "mineral"),))
+        for name in ("Gold (USD)", "Gold (ZAR)")
+    ]
+    series = {item.name: _series([100, 110], item.name) for item in items}
+    return items, series
+
+
+def test_digest_sends_one_message_and_records_every_alert(tmp_path):
+    items, series = _two_gold_items()
+    store, notifier = FileAlertStore(tmp_path / "alerts.jsonl"), TextRecorder()
+    delivered = run_monitor(items, series, store, notifier, digest=True)
+    assert len(delivered) == 2 and len(notifier.texts) == 1
+    assert "Gold (USD)" in notifier.texts[0] and "Gold (ZAR)" in notifier.texts[0]
+    assert run_monitor(items, series, store, notifier, digest=True) == []
+    assert len(notifier.texts) == 1
+
+
+def test_failed_digest_records_nothing_so_the_next_run_retries(tmp_path):
+    items, series = _two_gold_items()
+    store = FileAlertStore(tmp_path / "alerts.jsonl")
+    assert run_monitor(items, series, store, TextRecorder(fail=True), digest=True) == []
+    assert store.seen_keys() == set()
+    assert len(run_monitor(items, series, store, TextRecorder(), digest=True)) == 2
