@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import date
 
+# Higher number = more serious. Used to decide which alerts are worth delivering.
+SEVERITY_RANK = {"info": 0, "warning": 1, "critical": 2}
+
 
 @dataclass(frozen=True)
 class Observation:
