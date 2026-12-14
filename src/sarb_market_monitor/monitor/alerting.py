@@ -58,6 +58,25 @@ class WebhookNotifier:
         logger.info("Alert delivered: %s", alert.dedupe_key)
 
 
+class AlertStore(Protocol):
+    def seen_keys(self) -> set[str]: ...
+
+    def add(self, alerts: Iterable[Alert]) -> None: ...
+
+
+class MemoryAlertStore:
+    """Remembers alerts for the current run only. Used by --dry-run so nothing is recorded."""
+
+    def __init__(self) -> None:
+        self._keys: set[str] = set()
+
+    def seen_keys(self) -> set[str]:
+        return set(self._keys)
+
+    def add(self, alerts: Iterable[Alert]) -> None:
+        self._keys.update(alert.dedupe_key for alert in alerts)
+
+
 class FileAlertStore:
     """Append-only JSONL log of alerts already sent. Swap for a Delta table in Fabric."""
 
