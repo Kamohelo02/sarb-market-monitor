@@ -73,3 +73,18 @@ def test_the_days_window_hides_older_alerts(tmp_path):
     notifier = MagicMock()
     run_monitor(settings, notifier=notifier, today=date(2026, 12, 20), days=3)
     notifier.send.assert_not_called()
+
+
+def test_digest_mode_sends_a_single_grouped_message(tmp_path):
+    notifier = MagicMock()
+    settings = make_settings(tmp_path)
+    assert run_monitor(settings, notifier=notifier, today=TODAY, digest=True) == 0
+    notifier.send.assert_not_called()
+    notifier.send_text.assert_called_once()
+    assert "USD/ZAR" in notifier.send_text.call_args.args[0]
+
+
+def test_dry_run_digest_prints_the_grouped_message(tmp_path, capsys):
+    settings = make_settings(tmp_path)
+    assert run_monitor(settings, today=TODAY, dry_run=True, digest=True) == 0
+    assert "SARB market monitor:" in capsys.readouterr().out
