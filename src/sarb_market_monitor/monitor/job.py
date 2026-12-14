@@ -6,7 +6,7 @@ import logging
 from collections.abc import Mapping, Sequence
 from datetime import date
 
-from sarb_market_monitor.monitor.alerting import FileAlertStore, Notifier
+from sarb_market_monitor.monitor.alerting import AlertStore, Notifier
 from sarb_market_monitor.monitor.models import SEVERITY_RANK, Alert, Observation
 from sarb_market_monitor.monitor.rules import evaluate
 from sarb_market_monitor.monitor.watchlist import WatchItem
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 def run_monitor(
     watchlist: Sequence[WatchItem],
     series_by_indicator: Mapping[str, Sequence[Observation]],
-    store: FileAlertStore,
+    store: AlertStore,
     notifier: Notifier,
     *,
     since: date | None = None,
