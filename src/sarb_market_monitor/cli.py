@@ -57,6 +57,19 @@ def run_backtest(settings: Settings) -> int:
     return 0
 
 
+def build_webhook_notifier(settings: Settings) -> WebhookNotifier | None:
+    """The webhook notifier built from the ALERT_WEBHOOK_URL secret, or None if it is not set."""
+    try:
+        url = get_secret("ALERT_WEBHOOK_URL", key_vault_url=settings.key_vault_url)
+    except MissingSecretError:
+        logger.error(
+            "ALERT_WEBHOOK_URL is not set. Add it to .env (local) or Key Vault "
+            "(Fabric), or use --dry-run."
+        )
+        return None
+    return WebhookNotifier(url, payload_key=os.getenv("ALERT_PAYLOAD_KEY", "text"))
+
+
 def run_monitor(
     settings: Settings,
     notifier: Notifier | None = None,
@@ -76,15 +89,9 @@ def run_monitor(
     else:
         alert_store = FileAlertStore(settings.store_path.parent / "alerts_sent.jsonl")
         if notifier is None:
-            try:
-                url = get_secret("ALERT_WEBHOOK_URL", key_vault_url=settings.key_vault_url)
-            except MissingSecretError:
-                logger.error(
-                    "ALERT_WEBHOOK_URL is not set. Add it to .env (local) or Key Vault "
-                    "(Fabric), or use --dry-run."
-                )
+            notifier = build_webhook_notifier(settings)
+            if notifier is None:
                 return 2
-            notifier = WebhookNotifier(url, payload_key=os.getenv("ALERT_PAYLOAD_KEY", "text"))
 
     delivered = deliver_alerts(
         watchlist,
@@ -98,11 +105,28 @@ def run_monitor(
     return 0
 
 
+def run_test_webhook(settings: Settings, notifier: Notifier | None = None) -> int:
+    """Send one clearly labelled message to check the webhook is set up correctly."""
+    notifier = notifier or build_webhook_notifier(settings)
+    if notifier is None:
+        return 2
+    try:
+        notifier.send_text(
+            "SARB market monitor: test message. If you can read this, delivery works."
+        )
+    except Exception as exc:  # noqa: BLE001 - report any delivery problem as a failed test
+        logger.error("Test message failed: %s", exc)
+        return 1
+    logger.info("Test message sent")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sarb-monitor")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("sync", help="Fetch new SARB observations into the local store")
     commands.add_parser("backtest", help="Show how often each alert rule would have fired")
+    commands.add_parser("test-webhook", help="Send one test message to the alert webhook")
     monitor = commands.add_parser("monitor", help="Evaluate alert rules and deliver new alerts")
     monitor.add_argument("--days", type=int, default=3, help="Only alert on the last N days")
     monitor.add_argument(
@@ -122,6 +146,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_sync(settings)
     if args.command == "backtest":
         return run_backtest(settings)
+    if args.command == "test-webhook":
+        return run_test_webhook(settings)
     if args.command == "monitor":
         return run_monitor(
             settings, days=args.days, dry_run=args.dry_run, digest=not args.per_alert
